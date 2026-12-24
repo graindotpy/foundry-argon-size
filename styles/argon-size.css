@@ -11,10 +11,12 @@ body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy {
 
   /*
    * Argon shrinks a bar that doesn't fit with a transform, which leaves its full width in the layout. Without this,
-   * a bar wider than the window stretches Foundry's interface and pushes the sidebar off the screen.
+   * a bar wider than the window stretches Foundry's interface and pushes the sidebar off the screen. The element
+   * then has no width of its own, so it takes the room there is and the bar in it isn't squeezed.
    */
   &:not(.ech-fitting) {
     contain: inline-size;
+    width: 100%;
   }
 
   .ech-bar {

@@ -135,8 +135,9 @@ try {
     // A bar that stretches the interface would carry the sidebar off the screen, out of its own way.
     const whole = rect(document.getElementById("interface"));
     const tabs = rect(document.getElementById("sidebar-tabs"));
+    const side = rect(document.getElementById("sidebar-content"));
     const stretched = whole.right > innerWidth + 1 || tabs.right > innerWidth + 1;
-    return { ...b, width: b.right - b.left, height: b.bottom - b.top, tabs: tabs.left, stretched, clear: !covers.length && !stretched, button: Math.round(button.getBoundingClientRect().width * 10) / 10, covers,
+    return { ...b, width: b.right - b.left, height: b.bottom - b.top, tabs: tabs.left, side: side.left, stretched, clear: !covers.length && !stretched, button: Math.round(button.getBoundingClientRect().width * 10) / 10, covers,
       inWindow: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight };
   });
   const near = (a, b, by = 1.5) => Math.abs(a - b) <= by;
@@ -151,7 +152,7 @@ try {
         activities: { asattack00000000: { _id: "asattack00000000", type: "attack", activation: { type: "action" } } } } })),
       ...Array.from({ length: 36 }, (_, i) => ({ name: `Test Spell ${i + 1}`, type: "spell", img: "icons/svg/fire.svg", system: { level: i % 6, method: "spell", prepared: 1,
         activities: { asspell000000000: { _id: "asspell000000000", type: "utility", activation: { type: i % 5 ? "action" : "bonus" } } } } })),
-      ...Array.from({ length: 6 }, (_, i) => ({ name: `Test Potion ${i + 1}`, type: "consumable", img: "icons/svg/potion.svg", system: { quantity: 2,
+      ...Array.from({ length: 6 }, (_, i) => ({ name: `Test Potion ${i + 1}`, type: "consumable", img: "icons/svg/tankard.svg", system: { quantity: 2,
         activities: { aspotion00000000: { _id: "aspotion00000000", type: "utility", activation: { type: "action" } } } } }))
     ];
     await Actor.create({ name: "AS Hero", type: "character", img: "icons/svg/mystery-man.svg", items,
@@ -183,7 +184,7 @@ try {
   await sidebar(false);
   await showBar();
   const first = await measure();
-  check("the bar starts at one and a half times its size", near(first.button, plain.button * 1.5) && first.inWindow && first.clear, JSON.stringify(first));
+  check("the bar starts at one and a half times its size", near(first.button, plain.button * 1.5) && near(first.width, plain.width * 1.5, 3) && first.inWindow && first.clear, JSON.stringify(first));
   await shot("2-150-percent");
   await setSize(100);
   const same = await measure();
@@ -201,7 +202,7 @@ try {
   await sidebar(true);
   const narrow = await measure();
   await shot("5-300-percent-sidebar-open");
-  check("with the sidebar open it stops short of it", narrow.tabs < wide.tabs && narrow.right <= narrow.tabs && narrow.inWindow && narrow.clear, JSON.stringify(narrow));
+  check("with the sidebar open it stops short of it", narrow.tabs < wide.tabs && narrow.right <= narrow.side && narrow.inWindow && narrow.clear, JSON.stringify(narrow));
   await sidebar(false);
   check("closing the sidebar gives the room back", near((await measure()).width, wide.width, 3));
   for ( const size of [250, 300] ) {
