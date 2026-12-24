@@ -1,0 +1,17 @@
+{
+  "id": "grainserver-argon-size",
+  "title": "[Grainserver] Argon Bar Size",
+  "description": "Makes the compact bar of Argon - Combat HUD bigger, up to three times its normal size, with a size each player picks for their own screen.",
+  "version": "0.1.0",
+  "authors": [{ "name": "graindotpy" }],
+  "compatibility": { "minimum": "14", "verified": "14.371", "maximum": "14" },
+  "relationships": {
+    "requires": [{ "id": "enhancedcombathud", "type": "module", "compatibility": { "minimum": "6.0.9", "verified": "6.0.9" } }]
+  },
+  "esmodules": ["scripts/main.mjs"],
+  "styles": ["styles/argon-size.css"],
+  "languages": [{ "lang": "en", "name": "English", "path": "lang/en.json" }],
+  "url": "https://github.com/graindotpy/foundry-argon-size",
+  "manifest": "https://github.com/graindotpy/foundry-argon-size/releases/latest/download/module.json",
+  "download": "https://github.com/graindotpy/foundry-argon-size/releases/latest/download/grainserver-argon-size.zip"
+}
