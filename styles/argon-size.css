@@ -1,0 +1,51 @@
+/*
+ * Argon fits its compact bar by measuring .ech-bar, and places the trays above it by measuring .features-container.
+ * Those two are never zoomed themselves, only what's inside them, so Argon's measurements stay right.
+ * Their own spacing is Argon's (enhancedcombathud 6.0.9, styles/module.css) times the size.
+ */
+body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy {
+  --gs-size: var(--gs-argon-size, 1);
+  /* What's left of the window above the bar and its tabs, which are about 150px high at Argon's own size. */
+  --gs-room: calc(100vh - 160px * var(--gs-size));
+  margin-top: calc((var(--fx-tab) + 6px) * var(--gs-size));
+
+  /*
+   * Argon shrinks a bar that doesn't fit with a transform, which leaves its full width in the layout. Without this,
+   * a bar wider than the window stretches Foundry's interface and pushes the sidebar off the screen. The element
+   * then has no width of its own, so it takes the room there is and the bar in it isn't squeezed.
+   */
+  &:not(.ech-fitting) {
+    contain: inline-size;
+    width: 100%;
+  }
+
+  .ech-bar {
+    padding: calc(var(--fx-pad) * var(--gs-size)) calc(12px * var(--gs-size));
+  }
+
+  .ech-bar > section,
+  .features-container > * {
+    zoom: var(--gs-size);
+  }
+
+  /* Argon opens a drawer to half the window's height with an inline style, which the zoom would multiply. */
+  .ability-menu ul.collapsible-panel:not([style*="max-height: 0px"]) {
+    max-height: calc(min(50vh, var(--gs-room)) / var(--gs-size)) !important;
+  }
+
+  .ech-trays {
+    bottom: calc(100% + (var(--fx-tab) + 4px) * var(--gs-size));
+  }
+
+  .features-container {
+    gap: calc(var(--ech-gap) * var(--gs-size));
+    padding: calc(14px * var(--gs-size));
+    max-width: min((var(--ech-slot) * 14 + var(--ech-gap) * 13 + 30px) * var(--gs-size), 90vw);
+    max-height: min(70vh, var(--gs-room));
+
+    &.is-spells {
+      gap: calc(10px * var(--gs-size)) calc(14px * var(--gs-size));
+      padding-top: calc(10px * var(--gs-size));
+    }
+  }
+}

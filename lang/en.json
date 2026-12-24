@@ -1,0 +1,10 @@
+{
+  "GSAS": {
+    "Settings": {
+      "Size": {
+        "Name": "Compact bar size (%)",
+        "Hint": "How big Argon's compact bar is on this screen. 100 is Argon's own size. If there isn't room for the size you pick, the bar grows as far as it can without covering the sidebar or the scene controls."
+      }
+    }
+  }
+}
