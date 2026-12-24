@@ -132,7 +132,11 @@ try {
       return r.width && r.height && getComputedStyle(e).visibility !== "hidden" && r.left < b.right - 1 && r.right > b.left + 1 && r.top < b.bottom - 1 && r.bottom > b.top + 1;
     }).map(e => e.id);
     const button = [...bar.querySelectorAll(".action-hud .action-element")].find(e => e.offsetWidth);
-    return { ...b, width: b.right - b.left, height: b.bottom - b.top, button: Math.round(button.getBoundingClientRect().width * 10) / 10, covers,
+    // A bar that stretches the interface would carry the sidebar off the screen, out of its own way.
+    const whole = rect(document.getElementById("interface"));
+    const tabs = rect(document.getElementById("sidebar-tabs"));
+    const stretched = whole.right > innerWidth + 1 || tabs.right > innerWidth + 1;
+    return { ...b, width: b.right - b.left, height: b.bottom - b.top, tabs: tabs.left, stretched, clear: !covers.length && !stretched, button: Math.round(button.getBoundingClientRect().width * 10) / 10, covers,
       inWindow: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight };
   });
   const near = (a, b, by = 1.5) => Math.abs(a - b) <= by;
@@ -179,7 +183,7 @@ try {
   await sidebar(false);
   await showBar();
   const first = await measure();
-  check("the bar starts at one and a half times its size", near(first.button, plain.button * 1.5) && first.inWindow && !first.covers.length, JSON.stringify(first));
+  check("the bar starts at one and a half times its size", near(first.button, plain.button * 1.5) && first.inWindow && first.clear, JSON.stringify(first));
   await shot("2-150-percent");
   await setSize(100);
   const same = await measure();
@@ -187,19 +191,27 @@ try {
   await setSize(200);
   const double = await measure();
   await shot("3-200-percent");
-  check("at 200% the bar is bigger again, without being drawn anew", double.button > first.button && double.inWindow && !double.covers.length, JSON.stringify(double));
+  check("at 200% the bar is bigger again, without being drawn anew", double.button > first.button && double.inWindow && double.clear, JSON.stringify(double));
 
   phase = "sidebar";
   await setSize(300);
   const wide = await measure();
   await shot("4-300-percent");
-  check("at 300% it fills the room there is and covers nothing", wide.button >= double.button && wide.inWindow && !wide.covers.length, JSON.stringify(wide));
+  check("at 300% it fills the room there is and covers nothing", wide.button >= double.button && wide.inWindow && wide.clear, JSON.stringify(wide));
   await sidebar(true);
   const narrow = await measure();
   await shot("5-300-percent-sidebar-open");
-  check("opening the sidebar makes room for it", narrow.width < wide.width && narrow.inWindow && !narrow.covers.length, JSON.stringify(narrow));
+  check("with the sidebar open it stops short of it", narrow.tabs < wide.tabs && narrow.right <= narrow.tabs && narrow.inWindow && narrow.clear, JSON.stringify(narrow));
   await sidebar(false);
   check("closing the sidebar gives the room back", near((await measure()).width, wide.width, 3));
+  for ( const size of [250, 300] ) {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await setSize(size);
+    const tight = await measure();
+    check(`at ${size}% on a 1366x768 screen Foundry's interface stays where it was`, tight.inWindow && tight.clear, JSON.stringify(tight));
+  }
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await settle();
 
   phase = "trays";
   /** Click every button that opens a tray, with the mouse, and check the tray that opens. */
@@ -261,7 +273,7 @@ try {
   await sidebar(true);
   const small = await measure();
   await shot("8-small-screen-sidebar-open");
-  check("on a 1366x768 screen with the sidebar open it covers nothing", small.inWindow && !small.covers.length, JSON.stringify(small));
+  check("on a 1366x768 screen with the sidebar open it covers nothing", small.inWindow && small.clear, JSON.stringify(small));
   await sidebar(false);
   await trays("small screen");
   await drawers("small screen");
@@ -272,7 +284,7 @@ try {
   await setSize(200);
   const big = await measure();
   await shot("9-big-screen");
-  check("on a 2560x1440 screen it reaches 200% with the sidebar open", big.inWindow && !big.covers.length, JSON.stringify(big));
+  check("on a 2560x1440 screen it reaches 200% with the sidebar open", near(big.button, plain.button * 2) && big.inWindow && big.clear, JSON.stringify(big));
   await page.setViewportSize({ width: 1920, height: 1080 });
   await sidebar(false);
 
@@ -281,12 +293,16 @@ try {
   await argon({ barAlign: "left" });
   await settle();
   const left = await measure();
-  check("docked left it stays in the window", left.inWindow && left.left < 120, JSON.stringify(left));
+  check("docked left it stays in the window", left.inWindow && !left.stretched && left.left < 120, JSON.stringify(left));
   await argon({ barPosition: { x: 0.9, y: 0.6 }, barAlign: "custom" });
   await settle();
   const custom = await measure();
   await shot("10-own-position");
-  check("in a spot of your own it stays in the window", custom.inWindow && custom.right > 1850, JSON.stringify(custom));
+  check("in a spot of your own it stays in the window", custom.inWindow && !custom.stretched && custom.right > 1850, JSON.stringify(custom));
+  // Argon only shows the handle while its bar is being edited.
+  await page.locator(".ech-custom-edit").first().click();
+  await settle();
+  const editing = await measure();
   const handle = page.locator(".ech-custom-move").first();
   if ( await handle.count() ) {
     const from = await handle.boundingBox();
@@ -295,9 +311,11 @@ try {
     const held = await measure();
     await page.mouse.up(); await settle();
     const dropped = await measure();
-    check("dragging moves it with the mouse and it stays where it's dropped", near(held.left, Math.max(8, custom.left - 100), 3) && near(held.bottom, custom.bottom - 150, 3)
-      && near(dropped.left, held.left, 3) && near(dropped.bottom, held.bottom, 3), JSON.stringify({ custom, held, dropped }));
+    check("dragging moves it with the mouse and it stays where it's dropped", near(held.left, Math.max(8, editing.left - 100), 3) && near(held.bottom, editing.bottom - 150, 3)
+      && near(dropped.left, held.left, 3) && near(dropped.bottom, held.bottom, 3), JSON.stringify({ editing, held, dropped }));
   } else check("the bar has its move handle", false);
+  await page.locator(".ech-custom-edit").first().click();
+  await settle();
   await argon({ barAlign: "center" });
 
   phase = "minimise";

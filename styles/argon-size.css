@@ -9,6 +9,14 @@ body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy {
   --gs-room: calc(100vh - 160px * var(--gs-size));
   margin-top: calc((var(--fx-tab) + 6px) * var(--gs-size));
 
+  /*
+   * Argon shrinks a bar that doesn't fit with a transform, which leaves its full width in the layout. Without this,
+   * a bar wider than the window stretches Foundry's interface and pushes the sidebar off the screen.
+   */
+  &:not(.ech-fitting) {
+    contain: inline-size;
+  }
+
   .ech-bar {
     padding: calc(var(--fx-pad) * var(--gs-size)) calc(12px * var(--gs-size));
   }

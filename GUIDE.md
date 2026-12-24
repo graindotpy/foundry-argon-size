@@ -18,7 +18,7 @@ Turn it on if you use Argon with its **Compact** style and find the bar hard to 
 ## How it plays at the table
 
 - The bar starts at one and a half times its normal size. Everyone can change that for themselves.
-- The bar never grows over the sidebar or the scene controls. If the size you picked doesn't fit, it grows as far as the space allows. Collapse the sidebar and it uses the extra room straight away.
+- In its usual place in the middle, the bar never grows over the sidebar or the scene controls. If the size you picked doesn't fit, it grows as far as the space allows. A character with more buttons has a longer bar, so it runs out of room sooner.
 - Where you've placed the bar, and everything else about how Argon works, stays the same.
 
 ## If it still isn't big enough
@@ -26,7 +26,7 @@ Turn it on if you use Argon with its **Compact** style and find the bar hard to 
 The bar has run out of room. You can:
 
 - collapse the sidebar, or
-- drag the bar to a spot of your own with its move handle. There it can use the full width of the window, and it can cover other parts of the screen.
+- click the pencil on the bar and drag the move handle beside it to a spot of your own. There it can use the full width of the window, and it can cover other parts of the screen.
 
 ## Settings
 
