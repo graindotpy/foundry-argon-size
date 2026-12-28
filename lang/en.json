@@ -19,6 +19,9 @@
       "Panel": "Other",
       "Button": "Other features"
     },
+    "Movement": {
+      "Speed": "{name} {speed}"
+    },
     "Hover": {
       "Save": "Save",
       "DC": "DC {dc} {ability}"

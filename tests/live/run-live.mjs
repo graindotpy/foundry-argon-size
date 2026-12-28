@@ -70,6 +70,10 @@ const fkLink = join(INST, "Data/modules/foundrykeeper");
 try { if (lstatSync(fkLink)) rmSync(fkLink, { recursive: false, force: true }); } catch {}
 link(MODULE_DIR, join(INST, "Data/modules", MOD));
 for ( const id of ["enhancedcombathud", "enhancedcombathud-dnd5e"] ) link(join(ARGON, id), join(INST, "Data/modules", id));
+// The other modules that touch this bar or how tokens move, when they're checked out here too.
+const SIBLINGS = Object.entries({ "grainserver-monster-notes": "monster-notes-git", "grainserver-monster-prompts": "monster-prompts-git", "grain-token-speed": "token-speed-git" })
+  .filter(([, dir]) => existsSync(join(HOME, dir, "module.json")));
+for ( const [id, dir] of SIBLINGS ) link(join(HOME, dir), join(INST, "Data/modules", id));
 
 // 4. Run.
 const results = [];
@@ -101,11 +105,11 @@ try {
     await page.waitForFunction(() => !canvas.loading, null, { timeout: 60000 });
     await page.waitForTimeout(1000);
   };
-  const setModule = async on => {
-    await page.evaluate(async ({ MOD, on }) => {
+  const setModule = async (on, more = {}) => {
+    await page.evaluate(async ({ MOD, on, more }) => {
       const conf = foundry.utils.deepClone(game.settings.get("core", "moduleConfiguration"));
-      await game.settings.set("core", "moduleConfiguration", { ...conf, foundrykeeper: false, enhancedcombathud: true, "enhancedcombathud-dnd5e": true, [MOD]: on });
-    }, { MOD, on });
+      await game.settings.set("core", "moduleConfiguration", { ...conf, foundrykeeper: false, enhancedcombathud: true, "enhancedcombathud-dnd5e": true, [MOD]: on, ...more });
+    }, { MOD, on, more });
     await page.waitForTimeout(1000);
     await login();
   };
@@ -555,8 +559,96 @@ try {
   await set("otherFeatures", "npc"); await page.waitForTimeout(1500);
   check("set back, a character's bar is as it was", (await npcItems()).length === 0);
 
+  phase = "movement";
+  await setSize(150);
+  await page.evaluate(async () => {
+    const npc = (name, speeds) => ({ name, type: "npc", img: "icons/svg/mystery-man.svg", system: { attributes: { hp: { value: 100, max: 100 }, movement: { units: "ft", speeds } } },
+      items: ["Bite", "Claw", "Tail"].map(name => ({ name, type: "weapon", img: "icons/svg/sword.svg", system: { equipped: true, activities: { asattack00000000: { _id: "asattack00000000", type: "attack", activation: { type: "action" } } } } })) });
+    await Actor.createDocuments([npc("AS Wyrm", { walk: "40", fly: "80", swim: "40" }), npc("AS Ghoul", { walk: "30" }), npc("AS Elemental", { walk: "30", fly: "30", swim: "90", burrow: "20", climb: "30" })]);
+    const scene = await Scene.create({ name: "AS Scene", width: 2000, height: 1000, padding: 0 });
+    await scene.view();
+    const at = async (name, x, as = name) => (await game.actors.getName(name).getTokenDocument({ name: as, x, y: 300, actorLink: false })).toObject();
+    await scene.createEmbeddedDocuments("Token", [await at("AS Wyrm", 300), await at("AS Wyrm", 600, "AS Wyrm 2"), await at("AS Ghoul", 900), await at("AS Elemental", 1200)]);
+    canvas.tokens.activate();
+  });
+  await page.waitForTimeout(1000);
+  /** Select a token, and wait for its bar. */
+  const select = async name => {
+    await page.evaluate(name => canvas.scene.tokens.getName(name).object.control({ releaseOthers: true }), name);
+    await page.waitForFunction(name => ui.ARGON._token?.document?.name === name && ui.ARGON.element?.isConnected && !ui.ARGON.element.classList.contains("ech-fitting")
+      && ui.ARGON.element.querySelector(".action-element"), name, { timeout: 30000 });
+    await settle();
+  };
+  const moves = () => page.evaluate(() => {
+    const bar = ui.ARGON.element.querySelector(".ech-bar").getBoundingClientRect();
+    const group = document.querySelectorAll(".gs-movement");
+    const buttons = [...document.querySelectorAll(".gs-move")];
+    const boxes = buttons.map(e => e.getBoundingClientRect());
+    const others = [...document.querySelectorAll(".ech-hero .weapon-set, .ech-hero .button-hud-button, .portrait-hud .portrait-stat-block")].map(e => e.getBoundingClientRect()).filter(r => r.width);
+    return { groups: group.length, ids: buttons.map(b => b.dataset.movementAction).join(), on: buttons.filter(b => b.getAttribute("aria-pressed") === "true").map(b => b.dataset.movementAction).join(),
+      tips: buttons.map(b => b.dataset.tooltipText).join(), width: Math.round(boxes[0]?.width), pictures: buttons.every(b => { const i = b.querySelector("img"); return !i || i.naturalWidth > 0; }),
+      inBar: boxes.every(r => r.top >= bar.top && r.bottom <= bar.bottom && r.left >= bar.left && r.right <= bar.right),
+      free: boxes.every((r, i) => ![...others, ...boxes.filter((_, j) => j !== i)].some(o => o.left < r.right - 1 && o.right > r.left + 1 && o.top < r.bottom - 1 && o.bottom > r.top + 1)) };
+  });
+  const actionOf = name => page.evaluate(name => canvas.scene.tokens.getName(name)._source.movementAction, name);
+  const press = async id => { await page.locator(`.gs-move[data-movement-action="${id}"]`).click(); await settle(); };
+  const fits = m => m.groups === 1 && m.inBar && m.free && m.pictures && near(m.width, 39);
+
+  await select("AS Wyrm");
+  const wyrm = await moves();
+  const wyrmBar = await measure();
+  await shot("16-movement-walking");
+  check("a wyrm's bar has a button for each way it moves, with walking lit", fits(wyrm) && wyrm.ids === "walk,fly,swim" && wyrm.on === "walk" && wyrmBar.inWindow && wyrmBar.clear, JSON.stringify(wyrm));
+  check("they name the speed", /^Walk\S* 40 ft,Fly\S* 80 ft,Swim\S* 40 ft$/.test(wyrm.tips), wyrm.tips);
+  await press("fly");
+  const flying = await moves();
+  await shot("17-movement-flying");
+  check("one click makes it fly, and the button lights up", (await actionOf("AS Wyrm")) === "fly" && flying.on === "fly" && fits(flying), JSON.stringify(flying));
+  check("the next move of the token is a flight", (await page.evaluate(() => canvas.scene.tokens.getName("AS Wyrm").object._getDragMovementAction())) === "fly");
+  check("another token of the same monster keeps walking", !(await actionOf("AS Wyrm 2")));
+  await page.mouse.move(5, 5); await settle();
+  check("no tooltip is left behind after a click", (await page.locator("#tooltip.active").count()) === 0);
+  await select("AS Wyrm 2");
+  const other = (await moves()).on;
+  await select("AS Wyrm");
+  check("each token's bar shows its own way of moving", other === "walk" && (await moves()).on === "fly", other);
+  await press("walk");
+  check("and it can be set back to walking", (await actionOf("AS Wyrm")) === "walk" && (await moves()).on === "walk");
+  await page.evaluate(() => canvas.scene.tokens.getName("AS Wyrm").update({ movementAction: "crawl" })); await settle();
+  const crawling = await moves();
+  await page.evaluate(() => canvas.scene.tokens.getName("AS Wyrm").update({ movementAction: null })); await settle();
+  const reset = await moves();
+  check("picked in the token's own menu, the bar follows", crawling.ids === "walk,fly,swim,crawl" && crawling.on === "crawl" && fits(crawling) && reset.ids === "walk,fly,swim" && reset.on === "walk", JSON.stringify({ crawling, reset }));
+  await page.evaluate(() => canvas.scene.tokens.getName("AS Wyrm").actor.toggleStatusEffect("grappled", { active: true })); await page.waitForTimeout(1200);
+  const held = await moves();
+  await page.evaluate(() => canvas.scene.tokens.getName("AS Wyrm").actor.toggleStatusEffect("grappled", { active: false })); await page.waitForTimeout(1200);
+  const freed = await moves();
+  check("a grappled wyrm keeps its buttons, which say 0 ft", held.ids === "walk,fly,swim" && /Fly\S* 0 ft/.test(held.tips) && freed.tips === wyrm.tips, JSON.stringify({ held: held.tips, freed: freed.tips }));
+  await page.evaluate(async () => {
+    const combat = await Combat.create({ scene: canvas.scene.id, active: true });
+    await combat.createEmbeddedDocuments("Combatant", [{ tokenId: canvas.scene.tokens.getName("AS Wyrm").id, sceneId: canvas.scene.id, initiative: 10 }]);
+    await combat.startCombat();
+  });
+  await settle(); await select("AS Wyrm");
+  await press("fly");
+  const fight = await moves();
+  const own = await page.evaluate(() => ({ shown: ui.ARGON.components.movement.visible, img: ui.ARGON.components.movement.element.querySelector("img")?.getAttribute("src"), max: ui.ARGON.components.movement.movementMax }));
+  const fightBar = await measure();
+  await shot("18-movement-in-combat");
+  check("in a fight it works too, and Argon's own movement bar follows", fits(fight) && fight.on === "fly" && own.shown && /wing/.test(own.img) && own.max === 16 && fightBar.clear, JSON.stringify({ fight, own }));
+  await page.evaluate(() => game.combat.delete()); await settle();
+  await select("AS Elemental");
+  const many = await moves();
+  await shot("19-movement-five-ways");
+  check("five ways to move fit in the bar", fits(many) && many.ids === "walk,fly,swim,burrow,climb", JSON.stringify(many));
+  await select("AS Ghoul");
+  check("a monster that only walks gets no buttons", (await moves()).groups === 0);
+
   phase = "classic";
   await argon({ hudStyle: "classic" });
+  await showBar("AS Abomination");
+  await select("AS Wyrm");
+  check("nor movement buttons on Classic", (await page.locator(".gs-movement").count()) === 0);
   await showBar("AS Abomination");
   check("the Classic bar gets no new group", (await page.locator(".gs-other-features").count()) === 0);
   await showBar();
@@ -566,6 +658,25 @@ try {
   await setSize(300);
   const after = await classic();
   check("Argon's Classic style isn't touched", before.length > 3 && JSON.stringify(before) === JSON.stringify(after), `${before.length} parts compared`);
+
+  if ( SIBLINGS.length ) {
+    phase = "with the other modules";
+    await argon({ hudStyle: "fantasy" });
+    await setSize(150);
+    await setModule(true, Object.fromEntries(SIBLINGS.map(([id]) => [id, true])));
+    await page.evaluate(() => canvas.tokens.activate());
+    await sidebar(false);
+    await select("AS Wyrm");
+    await press("walk");
+    const walking = (await moves()).on;
+    await press("fly");
+    const together = await moves();
+    const bar = await measure();
+    const active = await page.evaluate(ids => ids.filter(id => game.modules.get(id)?.active), SIBLINGS.map(([id]) => id));
+    await shot("20-with-other-modules");
+    check(`works with ${active.join(", ")}`, active.length === SIBLINGS.length && walking === "walk" && together.on === "fly" && fits(together) && bar.clear, JSON.stringify(together));
+    await setModule(true, Object.fromEntries(SIBLINGS.map(([id]) => [id, false])));
+  }
 
   phase = "clean up";
   await setSize(150);
