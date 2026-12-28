@@ -10,8 +10,9 @@ function rangeOf(activity, item) {
   // dnd5e keeps a weapon's own range on the item, unless the attack overrides it.
   const own = (activity.type === "attack") && (item.type === "weapon") && !activity.range?.override;
   const labels = (own ? item.labels : activity.labels) ?? {};
-  // dnd5e gives a natural weapon a reach even when its attack is a ranged one.
-  return own && isRanged(activity) && labels.range ? [labels.range] : [labels.reach, labels.range];
+  // dnd5e gives a natural weapon the usual reach when none is stored, even if it has a distance or its attack is ranged.
+  const assumed = ((item._source?.system?.range?.reach ?? null) === null) && !item.system?.properties?.has("thr");
+  return own && labels.range && (assumed || isRanged(activity)) ? [labels.range] : [labels.reach, labels.range];
 }
 
 function saveOf(activity, { abilityLabel, or }) {

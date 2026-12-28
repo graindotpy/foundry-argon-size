@@ -158,19 +158,23 @@ try {
     await Actor.create({ name: "AS Hero", type: "character", img: "icons/svg/mystery-man.svg", items,
       system: { attributes: { hp: { value: 30, max: 40 } }, spells: Object.fromEntries([1, 2, 3, 4, 5].map(l => [`spell${l}`, { value: 2, override: 3 }])) } });
     await game.actors.getName("AS Hero").createEmbeddedDocuments("Item", [{ name: "Keen Senses", type: "feat", img: "icons/svg/eye.svg", system: { description: { value: "<p>Always alert.</p>" } } }]);
-    // A monster like Icecrown's Abomination: three attacks in Argon's weapon sets, a fourth that doesn't fit, and traits.
-    const attack = (name, sort, system, range = {}, kind = "") => ({ name, sort, type: "weapon", img: "icons/svg/sword.svg", system: { type: { value: "natural" }, equipped: true, proficient: 1, range: { units: "ft", ...range }, ...system,
-      activities: { asattack00000000: { _id: "asattack00000000", type: "attack", activation: { type: "action" }, attack: { type: { value: kind, classification: "" } } } } } });
+    // A monster built like Icecrown's Abomination, whose distances are all in range.value with no reach stored: three
+    // attacks in Argon's weapon sets, a fourth that doesn't fit, and traits.
+    const attack = (name, sort, system, range = {}, kind = "", parts = []) => ({ name, sort, type: "weapon", img: "icons/svg/sword.svg", system: { type: { value: "natural" }, equipped: true, proficient: 1, range: { units: "ft", ...range }, ...system,
+      activities: { asattack00000000: { _id: "asattack00000000", type: "attack", activation: { type: "action" }, attack: { type: { value: kind, classification: "" } }, damage: { includeBase: true, parts } } } } });
+    const part = (number, denomination, type, bonus = "") => ({ number, denomination, bonus, types: [type] });
     const base = (number, denomination, type) => ({ damage: { base: { number, denomination, types: [type] } } });
     const feat = (name, sort, activity) => ({ name, sort, type: "feat", img: "icons/svg/aura.svg", system: { description: { value: `<p>${name} text.</p>` },
       activities: activity ? { asfeat0000000000: { _id: "asfeat0000000000", ...activity } } : {} } });
     await Actor.create({ name: "AS Abomination", type: "npc", img: "icons/svg/skull.svg", system: { abilities: { str: { value: 20 } }, attributes: { hp: { value: 100, max: 100 } }, details: { cr: 8 } }, items: [
-      // Crush has no reach stored at all, as some converted monsters do.
+      // Crush has no distance stored at all.
       feat("Multiattack", 1, { type: "utility", activation: { type: "action" } }),
-      attack("Cleaver", 2, base(2, 8, "slashing"), { reach: 10 }), attack("Crush", 3, base(2, 6, "bludgeoning")),
-      attack("Throw Flesh", 4, base(1, 10, "necrotic"), { reach: null, value: 30, long: 60 }, "ranged"),
+      attack("Cleaver", 2, {}, { value: 10 }, "melee", [part(3, 10, "slashing", "@mod"), part(2, 6, "necrotic")]), attack("Crush", 3, base(2, 6, "bludgeoning")),
+      attack("Throw Flesh", 4, {}, { value: 120 }, "ranged", [part(2, 8, "bludgeoning", "@mod"), part(2, 6, "necrotic")]),
       attack("Bile Spit", 5, { ...base(3, 4, "acid"), type: { value: "simpleR" } }, { value: 20 }),
-      feat("Reeking Corpse", 6),
+      feat("Reeking Corpse", 6, { type: "save", activation: { type: "" }, save: { ability: ["con"], dc: { calculation: "", formula: "16" } }, range: { units: "self" },
+        target: { template: { type: "radius", size: "20", units: "ft" } }, damage: { onSave: "none", parts: [part(4, 6, "poison")] } }),
+      feat("Magic Resistance", 6.5),
       feat("Foul Burst", 7, { type: "save", activation: { type: "turnStart" }, save: { ability: ["con"], dc: { calculation: "", formula: "15" } }, range: { units: "self" },
         target: { template: { type: "radius", size: "10", units: "ft" } }, damage: { onSave: "half", parts: [{ number: 2, denomination: 6, types: ["poison"] }] } }),
       feat("Undying Rage", 8, { type: "utility", activation: { type: "special" } })
@@ -394,7 +398,7 @@ try {
   const panels = await page.evaluate(() => ui.ARGON.components.main.map(p => p.label));
   check("the new group comes after Argon's own", panels.slice(0, 4).join() === "DND5E.Action,DND5E.BonusAction,DND5E.Reaction,DND5E.Special" && panels.at(-1) === "GSAS.Other.Panel", panels.join());
   const listed = await npcItems();
-  check("it lists the fourth attack and the features Argon leaves out, and nothing else", listed.join() === "Bile Spit,Reeking Corpse,Foul Burst", listed.join());
+  check("it lists the fourth attack and the features Argon leaves out, and nothing else", listed.join() === "Bile Spit,Reeking Corpse,Magic Resistance,Foul Burst", listed.join());
   const withOther = await measure();
   check("the bar with the new button covers nothing", withOther.inWindow && withOther.clear, JSON.stringify(withOther));
   await shot("12-monster");
@@ -405,12 +409,12 @@ try {
     squares[name] = await card(page.locator(`.weapon-sets .set[data-set="${n}"][data-slot="primary"]`), n === 1 ? "13-hover-attack" : null);
   }
   const cardOk = (c, title, range, ...rest) => c.title === title && c.inWindow && c.gone && c.rows?.Range?.includes(range) && rest.every(r => Object.values(c.rows).join("|").includes(r));
-  check("pointing at each attack beside the portrait shows its name, range and damage", cardOk(squares.Cleaver, "Cleaver", "10 ft", "2d8 + 5", "Slashing", "+") && cardOk(squares.Crush, "Crush", "5 ft", "2d6 + 5", "Bludgeoning")
-    && cardOk(squares["Throw Flesh"], "Throw Flesh", "30/60 ft", "1d10", "Necrotic") && !squares["Throw Flesh"].rows.Range.includes("reach"), JSON.stringify(squares));
+  check("pointing at each attack beside the portrait shows its name, range and damage", cardOk(squares.Cleaver, "Cleaver", "10 ft", "3d10 + 5", "Slashing", "2d6", "Necrotic", "+") && cardOk(squares.Crush, "Crush", "5 ft", "2d6 + 5", "Bludgeoning")
+    && cardOk(squares["Throw Flesh"], "Throw Flesh", "120 ft", "2d8", "Bludgeoning", "2d6", "Necrotic") && !squares["Throw Flesh"].rows.Range.includes("reach"), JSON.stringify(squares));
   const empty = await card(page.locator('.weapon-sets .set[data-set="2"][data-slot="secondary"]'));
   check("the empty half of a set shows the same attack", empty.title === "Crush", JSON.stringify(empty));
   const main = await card(page.locator(".ech-bar .action-hud .item-button").first());
-  check("the big attack button shows its range too", cardOk(main, "Cleaver", "10 ft", "2d8 + 5"), JSON.stringify(main));
+  check("the big attack button shows its range too", cardOk(main, "Cleaver", "10 ft", "3d10 + 5"), JSON.stringify(main));
   await page.click('.weapon-sets .set[data-set="2"][data-slot="primary"]');
   await settle();
   const second = await card(page.locator(".ech-bar .action-hud .item-button").first());
@@ -421,22 +425,36 @@ try {
   await openOther();
   const traits = {};
   for ( const [i, name] of listed.entries() ) traits[name] = await card(page.locator(".features-container.show .feature-element").nth(i), `14-other-${i}`);
-  check("pointing at a passive feature shows its text", traits["Reeking Corpse"]?.text === "Reeking Corpse text." && traits["Reeking Corpse"].gone, JSON.stringify(traits["Reeking Corpse"]));
+  check("pointing at a passive feature shows its text", traits["Magic Resistance"]?.text === "Magic Resistance text." && traits["Magic Resistance"].gone, JSON.stringify(traits["Magic Resistance"]));
+  check("Reeking Corpse, which has no action type, shows what it does", cardOk(traits["Reeking Corpse"] ?? {}, "Reeking Corpse", "Self", "DC 16 Constitution", "4d6", "20"), JSON.stringify(traits["Reeking Corpse"]));
   check("a start-of-turn feature shows its range, area, save and damage", cardOk(traits["Foul Burst"] ?? {}, "Foul Burst", "Self", "DC 15 Constitution", "2d6", "10"), JSON.stringify(traits["Foul Burst"]));
   check("the fourth attack shows its range and damage", cardOk(traits["Bile Spit"] ?? {}, "Bile Spit", "20 ft", "3d4", "Acid"), JSON.stringify(traits["Bile Spit"]));
 
   phase = "using";
   const messages = await page.evaluate(() => game.messages.size);
-  await page.locator(".features-container.show .feature-element").nth(1).click();
+  await page.locator(".features-container.show .feature-element").nth(2).click();
   await page.waitForTimeout(1500);
   const posted = await page.evaluate(() => ({ n: game.messages.size, last: game.messages.contents.at(-1)?.content ?? "", title: game.messages.contents.at(-1)?.title ?? "" }));
-  check("clicking a passive feature posts its card to chat", posted.n === messages + 1 && /Reeking Corpse/.test(posted.last + posted.title), JSON.stringify(posted).slice(0, 200));
+  check("clicking a passive feature posts its card to chat", posted.n === messages + 1 && /Magic Resistance/.test(posted.last + posted.title), JSON.stringify(posted).slice(0, 200));
   await page.evaluate(n => ChatMessage.deleteDocuments(game.messages.contents.slice(n).map(m => m.id)), messages);
   await openOther();
-  await page.locator(".features-container.show .feature-element").nth(1).click({ button: "right" });
+  await page.locator(".features-container.show .feature-element").nth(2).click({ button: "right" });
   await page.waitForTimeout(1500);
-  const sheets = await page.evaluate(async () => { const open = [...foundry.applications.instances.values()].filter(a => a.document?.name === "Reeking Corpse"); for ( const a of open ) await a.close(); return open.length; });
+  const sheets = await page.evaluate(async () => { const open = [...foundry.applications.instances.values()].filter(a => a.document?.name === "Magic Resistance"); for ( const a of open ) await a.close(); return open.length; });
   check("right-clicking it opens its sheet", sheets === 1, String(sheets));
+  await page.evaluate(() => ui.ARGON.closePanels());
+  await openOther();
+  await page.locator(".features-container.show .feature-element").nth(1).click();
+  await page.waitForTimeout(1500);
+  const used = await page.evaluate(async n => {
+    const open = [...foundry.applications.instances.values()].filter(a => a.activity?.item?.name === "Reeking Corpse");
+    const posted = game.messages.size - n;
+    for ( const a of open ) await a.close();
+    return { dialogs: open.length, posted };
+  }, messages);
+  check("clicking Reeking Corpse uses it", used.dialogs + used.posted === 1, JSON.stringify(used));
+  await page.keyboard.press("Escape");
+  await page.evaluate(n => ChatMessage.deleteDocuments(game.messages.contents.slice(n).map(m => m.id)), messages);
   await page.evaluate(() => ui.ARGON.closePanels());
   await trays("monster");
   await page.evaluate(async () => {
@@ -451,7 +469,7 @@ try {
   phase = "Argon's settings";
   await page.evaluate(() => game.settings.set("enhancedcombathud-dnd5e", "showWeaponsItems", true));
   await page.waitForTimeout(1500);
-  check("an attack Argon lists under Use Item isn't listed twice", (await npcItems()).join() === "Reeking Corpse,Foul Burst", (await npcItems()).join());
+  check("an attack Argon lists under Use Item isn't listed twice", (await npcItems()).join() === "Reeking Corpse,Magic Resistance,Foul Burst", (await npcItems()).join());
   const trayAt = await page.evaluate(() => {
     const button = ui.ARGON.components.main[0]._buttons.find(b => b.type === "consumable");
     button?.element.setAttribute("data-as-use-item", ""); button?.panel.element.setAttribute("data-as-use-items", "");
@@ -460,7 +478,7 @@ try {
   if ( trayAt?.length ) {
     await page.click("[data-as-use-item]"); await page.mouse.move(5, 5); await page.waitForTimeout(500);
     const single = await card(page.locator("[data-as-use-items] .feature-element").first(), "15-single-attack");
-    check("a single use of an item has a full card as well", single.title?.includes("Cleaver") && single.rows?.Range?.includes("10 ft") && Object.values(single.rows).join().includes("2d8 + 5"), JSON.stringify({ trayAt, single }));
+    check("a single use of an item has a full card as well", single.title?.includes("Cleaver") && single.rows?.Range?.includes("10 ft") && Object.values(single.rows).join().includes("3d10 + 5"), JSON.stringify({ trayAt, single }));
     await page.evaluate(() => ui.ARGON.closePanels());
   } else check("Argon lists the attacks under Use Item", false);
   await page.evaluate(() => game.settings.set("enhancedcombathud-dnd5e", "showWeaponsItems", false));
