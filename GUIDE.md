@@ -5,13 +5,13 @@ audience: GM and players
 
 # Argon Bar Size
 
-Makes the compact bar of Argon - Combat HUD bigger, puts a monster's missing features on it, and shows each attack's range and damage when you point at it.
+Makes the compact bar of Argon - Combat HUD bigger, puts a monster's missing features on it, lets you switch it from walking to flying, and shows each attack's range and damage when you point at it.
 
 ## What it's for
 
 Argon's compact bar can be made smaller, but never bigger than its normal size, and on a large or sharp screen that's tiny. This module makes the whole bar bigger: the portrait, the buttons, the text, and the lists of spells, items and skills that open above it.
 
-In D&D 5e it also helps you run a monster from the bar, without its sheet open. Argon leaves out every feature that isn't an action, bonus action, reaction or the like, so a trait such as a stench or an aura never shows up. And the small attack pictures beside the portrait don't say what they are. This module adds both.
+In D&D 5e it also helps you run a monster from the bar, without its sheet open. Argon leaves out every feature that isn't an action, bonus action, reaction or the like, so a trait such as a stench or an aura never shows up. The small attack pictures beside the portrait don't say what they are. And to make a dragon take off you have to right-click its token. This module adds all three to the bar.
 
 ## When to use it
 
@@ -30,6 +30,16 @@ Turn it on if you use Argon with its **Compact** style and find the bar hard to 
 - Want one always in sight? Drag it from the list onto the bar, as with anything else in Argon.
 - Spells with a long casting time and carried gear aren't listed.
 - Players' characters don't get the group unless you turn it on, because they have a lot of passive features.
+
+### Walking, flying, swimming
+
+- A creature with more than one way to move gets a small button for each, beside its attack pictures. The lit one is how it's moving now. Click another to switch.
+- Point at a button to see the speed.
+- It's the same choice as the movement menu you get by right-clicking the token, so the distance you measure while dragging and Argon's own movement bar follow it.
+- Walking is always there, so you can switch back. A creature that can only walk gets no buttons.
+- Less common ways to move, such as crawling or teleporting, are still in the token's right-click menu. If you pick one there, it shows on the bar as well.
+- Each token has its own setting. Switching one harpy to flying leaves the others as they were.
+- It works for players' characters too.
 
 ### What an attack does
 

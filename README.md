@@ -40,6 +40,14 @@ stand for, so it follows Argon's own settings (`scripts/placement.mjs`). The but
 button class, taken from a button that's already there because Argon doesn't export it. Pins and button order are saved
 under the panel's class name, `GrainserverOtherPanel`.
 
+### Movement buttons (dnd5e, compact style)
+
+`scripts/movement-buttons.mjs` puts a button per movement type after Argon's weapon sets and sets the token's
+`movementAction`, as Foundry's token HUD does. Argon draws the portrait again on every change to the actor or its effects,
+so the buttons are drawn from `renderPortraitPanelArgonComponent`, and from `updateToken` when the movement type changes.
+Which types are offered is in `scripts/movement.mjs`: walk, those the creature has a speed for (now, on its sheet or from
+its species, so a condition that brings speeds to 0 doesn't hide them), and the one in use. Hidden dnd5e types (jump) aren't.
+
 ### Hover cards (dnd5e, compact style)
 
 `scripts/hover-details.mjs` wraps `getTooltipData` on each item button as it renders, and replaces the card's detail rows
@@ -50,7 +58,9 @@ with ones built from dnd5e's labels (`scripts/details.mjs`). The weapon-set squa
 - `npm test` runs the unit tests.
 - `node tests/live/run-live.mjs [instance]` runs the live test on a private Foundry v14 instance with FoundryKeeper's
   `fk-live` tool (Adam-PC, with `FK_LIVE_HOME` set to the `live-test-v14` folder). It needs unzipped copies of
-  `enhancedcombathud` and `enhancedcombathud-dnd5e` in `argon-test-modules` there. Screenshots go to `argon-size-shots`.
+  `enhancedcombathud` and `enhancedcombathud-dnd5e` in `argon-test-modules` there. If Monster Notes, Monster Prompts or Token Speed
+  are checked out beside it, the movement buttons are also tried with those switched on. Screenshots go to
+  `argon-size-shots`.
 
 ## Releases
 

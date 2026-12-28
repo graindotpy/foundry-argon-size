@@ -58,6 +58,53 @@ body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy .actions-container
   --group-tint: var(--fx-trim);
 }
 
+/* Ways to move: the size of Argon's rest buttons, which they stand beside. */
+body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy .gs-movement {
+  display: grid;
+  grid-template-rows: repeat(var(--gs-rows), 26px);
+  grid-auto-flow: column;
+  gap: 4px;
+  pointer-events: all;
+
+  .gs-move {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: var(--fx-well);
+    border: 1px solid var(--fx-trim-faint);
+    border-radius: var(--fx-radius-sm, 4px);
+    box-shadow: none;
+    color: var(--fx-text);
+    font-size: 12px;
+    cursor: pointer;
+
+    > * { opacity: 0.45; }
+
+    > img {
+      width: 18px;
+      height: 18px;
+      border: none;
+      object-fit: contain;
+    }
+
+    &:is(:hover, :focus-visible) {
+      border-color: var(--fx-trim);
+
+      > * { opacity: 0.8; }
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--fx-accent-hi);
+
+      > * { opacity: 1; }
+    }
+  }
+}
+
 /* Argon's cards set a wrapped value ("2d8 + 5 Slashing") so tight that its lines touch. */
 body.ech-style-fantasy .ech-tooltip .ech-tooltip-body .ech-tooltip-details > div > span:last-child {
   line-height: 1.25;
