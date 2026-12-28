@@ -385,6 +385,8 @@ try {
       const r = tip.getBoundingClientRect();
       return { title: tip.querySelector("h2")?.textContent.trim(), text: tip.querySelector(".ech-tooltip-description")?.textContent.trim() ?? "",
         rows: Object.fromEntries([...tip.querySelectorAll(".ech-tooltip-details > div")].map(d => [...d.children].map(c => c.textContent.trim()))),
+        // The rows before damage share its whole width.
+        filled: (() => { const cells = [...tip.querySelectorAll(".ech-tooltip-details > div")].map(d => d.getBoundingClientRect()); return cells.length < 2 || Math.abs(cells.at(-1).right - cells.at(-2).right) < 2; })(),
         damageLines: tip.querySelector(".gs-card-wide")?.getClientRects().length,
         inWindow: r.top >= 0 && r.left >= 0 && r.right <= innerWidth };
     });
@@ -412,7 +414,7 @@ try {
   const cardOk = (c, title, range, ...rest) => c.title === title && c.inWindow && c.gone && c.rows?.Range?.includes(range) && rest.every(r => Object.values(c.rows).join("|").includes(r));
   check("pointing at each attack beside the portrait shows its name, range and damage", cardOk(squares.Cleaver, "Cleaver", "10 ft", "3d10 + 5", "Slashing", "2d6", "Necrotic", "+") && cardOk(squares.Crush, "Crush", "5 ft", "2d6 + 5", "Bludgeoning")
     && cardOk(squares["Throw Flesh"], "Throw Flesh", "120 ft", "2d8", "Bludgeoning", "2d6", "Necrotic") && !squares["Throw Flesh"].rows.Range.includes("reach"), JSON.stringify(squares));
-  check("damage of two types fits on one line", squares.Cleaver.damageLines === 1, String(squares.Cleaver.damageLines));
+  check("damage of two types fits on one line, and the rest fills the line above", squares.Cleaver.damageLines === 1 && squares.Cleaver.filled, JSON.stringify(squares.Cleaver));
   const empty = await card(page.locator('.weapon-sets .set[data-set="2"][data-slot="secondary"]'));
   check("the empty half of a set shows the same attack", empty.title === "Crush", JSON.stringify(empty));
   const main = await card(page.locator(".ech-bar .action-hud .item-button").first());

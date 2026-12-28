@@ -27,7 +27,7 @@ function rows(item, activity) {
     ["GSAS.Hover.Save", save], [`${L}.damage.name`, d.damage]
   ].filter(([, values]) => values.length)
     .map(([label, values]) => ({ label, value: values.map(v => foundry.utils.escapeHTML(v)).join("<br>") }))
-    // Damage often has two types and gets a line of the card to itself.
+    // Damage is the longest value, often of two types, so it gets a line of the card to itself.
     .map(row => row.label === `${L}.damage.name` ? { ...row, value: `<span class="gs-card-wide">${row.value}</span>` } : row);
 }
 

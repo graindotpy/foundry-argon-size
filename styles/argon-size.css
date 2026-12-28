@@ -60,6 +60,16 @@ body.ech-style-fantasy .ech-tooltip .ech-tooltip-body .ech-tooltip-details > div
   line-height: 1.25;
 }
 
-body.ech-style-fantasy .ech-tooltip .ech-tooltip-details > div:has(.gs-card-wide) {
-  grid-column: 1 / -1;
+/* Argon sets the number of columns from the number of rows, so with damage on its own line the rest would leave gaps. */
+body.ech-style-fantasy .ech-tooltip .ech-tooltip-body .ech-tooltip-details:has(.gs-card-wide) {
+  display: flex;
+  flex-wrap: wrap;
+
+  > div {
+    flex: 1 1 0;
+  }
+
+  > div:has(.gs-card-wide) {
+    flex-basis: 100%;
+  }
 }
