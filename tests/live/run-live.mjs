@@ -141,10 +141,53 @@ try {
       inWindow: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight };
   });
   const near = (a, b, by = 1.5) => Math.abs(a - b) <= by;
+  /**
+   * Select tokens on a scene of their own and follow, frame by frame, the tallest drawer (skills, conditions...) that can
+   * be seen while the bar comes up: from no selection, going from one token to another, and with a drawer left open.
+   */
+  const selectTokens = () => page.evaluate(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const before = canvas.scene;
+    const scene = await Scene.create({ name: "AS Scene", width: 1000, height: 1000, padding: 0 });
+    await scene.view();
+    const actor = game.actors.getName("AS Hero");
+    const at = async x => (await actor.getTokenDocument({ x, y: 300, actorLink: true })).toObject();
+    const made = await scene.createEmbeddedDocuments("Token", [await at(300), await at(600)]);
+    await wait(500);
+    canvas.tokens.activate();
+    const drawers = () => [...document.querySelectorAll(".ability-menu .collapsible-panel")].filter(e => getComputedStyle(e).visibility !== "hidden").map(e => Math.round(e.getBoundingClientRect().height));
+    const follow = async token => {
+      const heights = [];
+      let on = true;
+      const frame = () => { if ( !on ) return; const now = drawers(); if ( now.length ) heights.push(Math.max(...now)); requestAnimationFrame(frame); };
+      token.object.control({ releaseOthers: true });
+      requestAnimationFrame(frame);
+      await wait(2000);
+      on = false;
+      return { frames: heights.length, tallest: Math.max(...heights), openFrames: heights.filter(h => h > 1).length, end: heights.at(-1), shown: ui.ARGON._token === token.object };
+    };
+    await ui.ARGON.bind(null);
+    canvas.tokens.releaseAll();
+    await wait(500);
+    const none = !document.querySelector(".ability-menu");
+    const fromNone = await follow(made[0]);
+    const toAnother = await follow(made[1]);
+    document.querySelector(".ability-toggle .ability-title").click();
+    await wait(500);
+    const leftOpen = await follow(made[0]);
+    document.querySelector(".ability-toggle .ability-title").click();
+    await wait(500);
+    canvas.tokens.releaseAll();
+    await wait(500);
+    await before?.view();
+    await scene.delete();
+    return { none, fromNone, toAnother, leftOpen };
+  });
+  const staysShut = d => d.shown && d.frames > 10 && d.tallest <= 1;
 
   await login();
   phase = "fixtures";
-  const removeFixtures = () => page.evaluate(async () => { for ( const a of game.actors.filter(a => a.name.startsWith("AS ")) ) await a.delete(); });
+  const removeFixtures = () => page.evaluate(async () => { for ( const d of [...game.scenes, ...game.actors].filter(d => d.name.startsWith("AS ")) ) await d.delete(); });
   await removeFixtures();
   await page.evaluate(async () => {
     const items = [
@@ -190,6 +233,7 @@ try {
   const plain = await measure();
   await shot("1-argon-alone");
   console.log("Argon alone", JSON.stringify(plain));
+  console.log("Argon alone, selecting tokens", JSON.stringify(await selectTokens()));
 
   phase = "module on";
   await setModule(true);
@@ -291,6 +335,15 @@ try {
   await setSize(300);
   await trays("300%");
   await drawers("300%");
+
+  phase = "selecting tokens";
+  await setSize(150);
+  const selecting = await selectTokens();
+  check("selecting a token with none selected keeps the drawers shut", selecting.none && staysShut(selecting.fromNone), JSON.stringify(selecting.fromNone));
+  check("so does going from one token to another", staysShut(selecting.toAnother), JSON.stringify(selecting.toAnother));
+  check("a drawer left open is still open on the next token", selecting.leftOpen.shown && selecting.leftOpen.end > 50, JSON.stringify(selecting.leftOpen));
+  await showBar();
+  await setSize(300);
 
   phase = "small screen";
   await page.setViewportSize({ width: 1366, height: 768 });
