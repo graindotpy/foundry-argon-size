@@ -418,11 +418,11 @@ try {
   await settle();
   const openOther = async () => { await page.locator(".gs-other-features .ech-tray-button").click(); await page.mouse.move(5, 5); await page.waitForTimeout(500); };
   await openOther();
-  const others = {};
-  for ( const [i, name] of listed.entries() ) others[name] = await card(page.locator(".features-container.show .feature-element").nth(i), `14-other-${i}`);
-  check("pointing at a passive feature shows its text", others["Reeking Corpse"]?.text === "Reeking Corpse text." && others["Reeking Corpse"].gone, JSON.stringify(others["Reeking Corpse"]));
-  check("a start-of-turn feature shows its range, area, save and damage", cardOk(others["Foul Burst"] ?? {}, "Foul Burst", "Self", "DC 15 Constitution", "2d6", "10"), JSON.stringify(others["Foul Burst"]));
-  check("the fourth attack shows its range and damage", cardOk(others["Bile Spit"] ?? {}, "Bile Spit", "20 ft", "3d4", "Acid"), JSON.stringify(others["Bile Spit"]));
+  const traits = {};
+  for ( const [i, name] of listed.entries() ) traits[name] = await card(page.locator(".features-container.show .feature-element").nth(i), `14-other-${i}`);
+  check("pointing at a passive feature shows its text", traits["Reeking Corpse"]?.text === "Reeking Corpse text." && traits["Reeking Corpse"].gone, JSON.stringify(traits["Reeking Corpse"]));
+  check("a start-of-turn feature shows its range, area, save and damage", cardOk(traits["Foul Burst"] ?? {}, "Foul Burst", "Self", "DC 15 Constitution", "2d6", "10"), JSON.stringify(traits["Foul Burst"]));
+  check("the fourth attack shows its range and damage", cardOk(traits["Bile Spit"] ?? {}, "Bile Spit", "20 ft", "3d4", "Acid"), JSON.stringify(traits["Bile Spit"]));
 
   phase = "using";
   const messages = await page.evaluate(() => game.messages.size);
