@@ -52,3 +52,27 @@ body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy {
     }
   }
 }
+
+/* Other features aren't an action, so their group doesn't take the action colour. */
+body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy .actions-container.gs-other-features {
+  --group-tint: var(--fx-trim);
+}
+
+/* Argon's cards set a wrapped value ("2d8 + 5 Slashing") so tight that its lines touch. */
+body.ech-style-fantasy .ech-tooltip .ech-tooltip-body .ech-tooltip-details > div > span:last-child {
+  line-height: 1.25;
+}
+
+/* Argon sets the number of columns from the number of rows, so with damage on its own line the rest would leave gaps. */
+body.ech-style-fantasy .ech-tooltip .ech-tooltip-body .ech-tooltip-details:has(.gs-card-wide) {
+  display: flex;
+  flex-wrap: wrap;
+
+  > div {
+    flex: 1 1 0;
+  }
+
+  > div:has(.gs-card-wide) {
+    flex-basis: 100%;
+  }
+}

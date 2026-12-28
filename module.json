@@ -1,8 +1,8 @@
 {
   "id": "grainserver-argon-size",
   "title": "[Grainserver] Argon Bar Size",
-  "description": "Makes the compact bar of Argon - Combat HUD bigger, up to three times its normal size, with a size each player picks for their own screen.",
-  "version": "0.1.0",
+  "description": "Makes the compact bar of Argon - Combat HUD bigger, adds the monster features Argon leaves off it, and shows each attack's range and damage when you point at it.",
+  "version": "0.2.0",
   "authors": [{ "name": "graindotpy" }],
   "compatibility": { "minimum": "14", "verified": "14.371", "maximum": "14" },
   "relationships": {
