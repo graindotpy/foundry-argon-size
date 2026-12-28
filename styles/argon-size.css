@@ -28,8 +28,11 @@ body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy {
     zoom: var(--gs-size);
   }
 
-  /* Argon opens a drawer to half the window's height with an inline style, which the zoom would multiply. */
-  .ability-menu ul.collapsible-panel:not([style*="max-height: 0px"]) {
+  /*
+   * Argon opens a drawer to half the window's height with an inline style, which the zoom would multiply. A drawer that
+   * was only just drawn has no inline height yet and must stay shut, or it flashes open when a token is selected.
+   */
+  .ability-menu ul.collapsible-panel[style*="max-height"]:not([style*="max-height: 0px"]) {
     max-height: calc(min(50vh, var(--gs-room)) / var(--gs-size)) !important;
   }
 
