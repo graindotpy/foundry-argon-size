@@ -159,15 +159,16 @@ try {
       system: { attributes: { hp: { value: 30, max: 40 } }, spells: Object.fromEntries([1, 2, 3, 4, 5].map(l => [`spell${l}`, { value: 2, override: 3 }])) } });
     await game.actors.getName("AS Hero").createEmbeddedDocuments("Item", [{ name: "Keen Senses", type: "feat", img: "icons/svg/eye.svg", system: { description: { value: "<p>Always alert.</p>" } } }]);
     // A monster like Icecrown's Abomination: three attacks in Argon's weapon sets, a fourth that doesn't fit, and traits.
-    const attack = (name, sort, system, range = {}) => ({ name, sort, type: "weapon", img: "icons/svg/sword.svg", system: { type: { value: "natural" }, equipped: true, proficient: 1, range: { units: "ft", ...range }, ...system,
-      activities: { asattack00000000: { _id: "asattack00000000", type: "attack", activation: { type: "action" } } } } });
+    const attack = (name, sort, system, range = {}, kind = "") => ({ name, sort, type: "weapon", img: "icons/svg/sword.svg", system: { type: { value: "natural" }, equipped: true, proficient: 1, range: { units: "ft", ...range }, ...system,
+      activities: { asattack00000000: { _id: "asattack00000000", type: "attack", activation: { type: "action" }, attack: { type: { value: kind, classification: "" } } } } } });
     const base = (number, denomination, type) => ({ damage: { base: { number, denomination, types: [type] } } });
     const feat = (name, sort, activity) => ({ name, sort, type: "feat", img: "icons/svg/aura.svg", system: { description: { value: `<p>${name} text.</p>` },
       activities: activity ? { asfeat0000000000: { _id: "asfeat0000000000", ...activity } } : {} } });
     await Actor.create({ name: "AS Abomination", type: "npc", img: "icons/svg/skull.svg", system: { abilities: { str: { value: 20 } }, attributes: { hp: { value: 100, max: 100 } }, details: { cr: 8 } }, items: [
+      // Crush has no reach stored at all, as some converted monsters do.
       feat("Multiattack", 1, { type: "utility", activation: { type: "action" } }),
       attack("Cleaver", 2, base(2, 8, "slashing"), { reach: 10 }), attack("Crush", 3, base(2, 6, "bludgeoning")),
-      attack("Throw Flesh", 4, { ...base(1, 10, "necrotic"), type: { value: "simpleR" } }, { value: 30, long: 60 }),
+      attack("Throw Flesh", 4, base(1, 10, "necrotic"), { reach: null, value: 30, long: 60 }, "ranged"),
       attack("Bile Spit", 5, { ...base(3, 4, "acid"), type: { value: "simpleR" } }, { value: 20 }),
       feat("Reeking Corpse", 6),
       feat("Foul Burst", 7, { type: "save", activation: { type: "turnStart" }, save: { ability: ["con"], dc: { calculation: "", formula: "15" } }, range: { units: "self" },
@@ -379,7 +380,7 @@ try {
       if ( !tip ) return null;
       const r = tip.getBoundingClientRect();
       return { title: tip.querySelector("h2")?.textContent.trim(), text: tip.querySelector(".ech-tooltip-description")?.textContent.trim() ?? "",
-        rows: Object.fromEntries([...tip.querySelectorAll(".ech-tooltip-details > div")].map(d => [...d.children].map(c => c.innerText.trim()))),
+        rows: Object.fromEntries([...tip.querySelectorAll(".ech-tooltip-details > div")].map(d => [...d.children].map(c => c.textContent.trim()))),
         inWindow: r.top >= 0 && r.left >= 0 && r.right <= innerWidth };
     });
     const got = await read();
@@ -405,7 +406,7 @@ try {
   }
   const cardOk = (c, title, range, ...rest) => c.title === title && c.inWindow && c.gone && c.rows?.Range?.includes(range) && rest.every(r => Object.values(c.rows).join("|").includes(r));
   check("pointing at each attack beside the portrait shows its name, range and damage", cardOk(squares.Cleaver, "Cleaver", "10 ft", "2d8 + 5", "Slashing", "+") && cardOk(squares.Crush, "Crush", "5 ft", "2d6 + 5", "Bludgeoning")
-    && cardOk(squares["Throw Flesh"], "Throw Flesh", "30/60 ft", "1d10", "Necrotic"), JSON.stringify(squares));
+    && cardOk(squares["Throw Flesh"], "Throw Flesh", "30/60 ft", "1d10", "Necrotic") && !squares["Throw Flesh"].rows.Range.includes("reach"), JSON.stringify(squares));
   const empty = await card(page.locator('.weapon-sets .set[data-set="2"][data-slot="secondary"]'));
   check("the empty half of a set shows the same attack", empty.title === "Crush", JSON.stringify(empty));
   const main = await card(page.locator(".ech-bar .action-hud .item-button").first());

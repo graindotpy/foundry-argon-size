@@ -7,11 +7,20 @@ import { describe } from "./details.mjs";
 const wrapped = new WeakSet();
 const L = "enhancedcombathud-dnd5e.tooltip";
 
+/** dnd5e only fills in a melee weapon's usual reach when it's stored as empty, not when it's missing altogether. */
+function defaultReach(item) {
+  if ( (item.type !== "weapon") || (item.system.attackType === "ranged") ) return null;
+  const { convertLength, defaultUnits, formatLength } = dnd5e.utils;
+  const units = item.system.range?.units || defaultUnits("length");
+  const { value } = convertLength(item.system.properties?.has("rch") ? 10 : 5, "ft", { to: units, legacy: false });
+  return game.i18n.format("DND5E.RANGE.Formatted.Reach", { reach: formatLength(value, units) });
+}
+
 /** The rows of a card, as Argon's template takes them: HTML in value. */
 function rows(item, activity) {
   const activities = activity ? [activity] : [...(item.system.activities ?? [])].filter(a => a.canUse !== false);
   const or = parts => game.i18n.getListFormatter({ type: "disjunction" }).format(parts);
-  const d = describe(item, activities, { or, abilityLabel: key => CONFIG.DND5E.abilities[key]?.label });
+  const d = describe(item, activities, { or, defaultReach, abilityLabel: key => CONFIG.DND5E.abilities[key]?.label });
   const save = d.save.map(s => game.i18n.format("GSAS.Hover.DC", s).trim());
   return [
     [`${L}.range.name`, d.range], [`${L}.target.name`, d.target], [`${L}.toHit.name`, d.toHit],

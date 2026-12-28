@@ -54,3 +54,8 @@ body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy {
 body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy .actions-container.gs-other-features {
   --group-tint: var(--fx-trim);
 }
+
+/* Argon's cards set a wrapped value ("2d8 + 5 Slashing") so tight that its lines touch. */
+body.ech-style-fantasy .ech-tooltip .ech-tooltip-body .ech-tooltip-details > div > span:last-child {
+  line-height: 1.25;
+}

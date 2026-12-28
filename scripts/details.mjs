@@ -4,11 +4,14 @@
  */
 const unique = values => [...new Set(values.filter(v => v))];
 
+const isRanged = activity => activity.attack?.type?.value === "ranged";
+
 function rangeOf(activity, item) {
   // dnd5e keeps a weapon's own range on the item, unless the attack overrides it.
   const own = (activity.type === "attack") && (item.type === "weapon") && !activity.range?.override;
   const labels = (own ? item.labels : activity.labels) ?? {};
-  return [labels.reach, labels.range];
+  // dnd5e gives a natural weapon a reach even when its attack is a ranged one.
+  return own && isRanged(activity) && labels.range ? [labels.range] : [labels.reach, labels.range];
 }
 
 function saveOf(activity, { abilityLabel, or }) {
@@ -23,13 +26,16 @@ function saveOf(activity, { abilityLabel, or }) {
  * @param {object} words
  * @param {(key: string) => string} words.abilityLabel  An ability's name.
  * @param {(parts: string[]) => string} words.or        "a or b".
+ * @param {(item: object) => string|null} words.defaultReach  The reach of a melee weapon that doesn't state one.
  * @returns {{range: string[], target: string[], toHit: string[], save: {dc: number, ability: string}[], damage: string[]}}
  */
 export function describe(item, activities, words) {
   const saves = activities.map(a => saveOf(a, words)).filter(s => s);
   const ranges = unique(activities.flatMap(a => rangeOf(a, item)));
+  if ( !ranges.length ) ranges.push(...unique([item.labels?.reach, item.labels?.range]));
+  if ( !ranges.length && activities.some(a => (a.type === "attack") && !isRanged(a)) ) ranges.push(...unique([words.defaultReach(item)]));
   return {
-    range: ranges.length ? ranges : unique([item.labels?.reach, item.labels?.range]),
+    range: ranges,
     target: unique(activities.map(a => a.labels?.target)),
     toHit: unique(activities.map(a => a.labels?.toHit)),
     save: saves.filter((s, i) => saves.findIndex(o => (o.dc === s.dc) && (o.ability === s.ability)) === i),
