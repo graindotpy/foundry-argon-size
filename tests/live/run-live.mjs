@@ -109,7 +109,7 @@ try {
     await page.evaluate(async ({ MOD, on, more }) => {
       const conf = foundry.utils.deepClone(game.settings.get("core", "moduleConfiguration"));
       await game.settings.set("core", "moduleConfiguration", { ...conf, foundrykeeper: false, enhancedcombathud: true, "enhancedcombathud-dnd5e": true, [MOD]: on, ...more });
-    }, { MOD, on, more });
+    }, { MOD, on, more: { ...Object.fromEntries(SIBLINGS.map(([id]) => [id, false])), ...more } });
     await page.waitForTimeout(1000);
     await login();
   };
@@ -664,7 +664,8 @@ try {
     await argon({ hudStyle: "fantasy" });
     await setSize(150);
     await setModule(true, Object.fromEntries(SIBLINGS.map(([id]) => [id, true])));
-    await page.evaluate(() => canvas.tokens.activate());
+    // Logging in again opens the world's active scene.
+    await page.evaluate(async () => { await game.scenes.getName("AS Scene").view(); canvas.tokens.activate(); });
     await sidebar(false);
     await select("AS Wyrm");
     await press("walk");
@@ -675,7 +676,7 @@ try {
     const active = await page.evaluate(ids => ids.filter(id => game.modules.get(id)?.active), SIBLINGS.map(([id]) => id));
     await shot("20-with-other-modules");
     check(`works with ${active.join(", ")}`, active.length === SIBLINGS.length && walking === "walk" && together.on === "fly" && fits(together) && bar.clear, JSON.stringify(together));
-    await setModule(true, Object.fromEntries(SIBLINGS.map(([id]) => [id, false])));
+    await setModule(true);
   }
 
   phase = "clean up";
