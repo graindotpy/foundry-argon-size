@@ -26,7 +26,9 @@ function rows(item, activity) {
     [`${L}.range.name`, d.range], [`${L}.target.name`, d.target], [`${L}.toHit.name`, d.toHit],
     ["GSAS.Hover.Save", save], [`${L}.damage.name`, d.damage]
   ].filter(([, values]) => values.length)
-    .map(([label, values]) => ({ label, value: values.map(v => foundry.utils.escapeHTML(v)).join("<br>") }));
+    .map(([label, values]) => ({ label, value: values.map(v => foundry.utils.escapeHTML(v)).join("<br>") }))
+    // Damage often has two types and gets a line of the card to itself.
+    .map(row => row.label === `${L}.damage.name` ? { ...row, value: `<span class="gs-card-wide">${row.value}</span>` } : row);
 }
 
 /** Give one of Argon's item buttons fuller cards. */

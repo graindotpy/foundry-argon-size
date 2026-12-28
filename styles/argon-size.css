@@ -59,3 +59,7 @@ body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy .actions-container
 body.ech-style-fantasy .ech-tooltip .ech-tooltip-body .ech-tooltip-details > div > span:last-child {
   line-height: 1.25;
 }
+
+body.ech-style-fantasy .ech-tooltip .ech-tooltip-details > div:has(.gs-card-wide) {
+  grid-column: 1 / -1;
+}

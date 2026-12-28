@@ -385,6 +385,7 @@ try {
       const r = tip.getBoundingClientRect();
       return { title: tip.querySelector("h2")?.textContent.trim(), text: tip.querySelector(".ech-tooltip-description")?.textContent.trim() ?? "",
         rows: Object.fromEntries([...tip.querySelectorAll(".ech-tooltip-details > div")].map(d => [...d.children].map(c => c.textContent.trim()))),
+        damageLines: tip.querySelector(".gs-card-wide")?.getClientRects().length,
         inWindow: r.top >= 0 && r.left >= 0 && r.right <= innerWidth };
     });
     const got = await read();
@@ -411,6 +412,7 @@ try {
   const cardOk = (c, title, range, ...rest) => c.title === title && c.inWindow && c.gone && c.rows?.Range?.includes(range) && rest.every(r => Object.values(c.rows).join("|").includes(r));
   check("pointing at each attack beside the portrait shows its name, range and damage", cardOk(squares.Cleaver, "Cleaver", "10 ft", "3d10 + 5", "Slashing", "2d6", "Necrotic", "+") && cardOk(squares.Crush, "Crush", "5 ft", "2d6 + 5", "Bludgeoning")
     && cardOk(squares["Throw Flesh"], "Throw Flesh", "120 ft", "2d8", "Bludgeoning", "2d6", "Necrotic") && !squares["Throw Flesh"].rows.Range.includes("reach"), JSON.stringify(squares));
+  check("damage of two types fits on one line", squares.Cleaver.damageLines === 1, String(squares.Cleaver.damageLines));
   const empty = await card(page.locator('.weapon-sets .set[data-set="2"][data-slot="secondary"]'));
   check("the empty half of a set shows the same attack", empty.title === "Crush", JSON.stringify(empty));
   const main = await card(page.locator(".ech-bar .action-hud .item-button").first());
@@ -453,7 +455,6 @@ try {
     return { dialogs: open.length, posted };
   }, messages);
   check("clicking Reeking Corpse uses it", used.dialogs + used.posted === 1, JSON.stringify(used));
-  await page.keyboard.press("Escape");
   await page.evaluate(n => ChatMessage.deleteDocuments(game.messages.contents.slice(n).map(m => m.id)), messages);
   await page.evaluate(() => ui.ARGON.closePanels());
   await trays("monster");
