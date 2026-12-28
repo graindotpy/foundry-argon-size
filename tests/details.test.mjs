@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { describe } from "../scripts/details.mjs";
+
+const words = { or: parts => parts.join(" or "), abilityLabel: key => ({ con: "Constitution", dex: "Dexterity" })[key] };
+const dmg = (...labels) => labels.map(label => ({ label }));
+
+test("a melee weapon shows its reach, a thrown one both", () => {
+  const attack = { type: "attack", range: {}, labels: { toHit: "+8", damage: dmg("2d8 + 5 slashing", "1d6 necrotic") } };
+  const melee = describe({ type: "weapon", labels: { reach: "reach 5 ft" } }, [attack], words);
+  assert.deepEqual(melee, { range: ["reach 5 ft"], target: [], toHit: ["+8"], save: [], damage: ["2d8 + 5 slashing + 1d6 necrotic"] });
+  const thrown = describe({ type: "weapon", labels: { reach: "reach 5 ft", range: "20/60 ft" } }, [attack], words);
+  assert.deepEqual(thrown.range, ["reach 5 ft", "20/60 ft"]);
+});
+
+test("an attack that overrides its weapon's range shows its own", () => {
+  const attack = { type: "attack", range: { override: true }, labels: { range: "30 ft" } };
+  assert.deepEqual(describe({ type: "weapon", labels: { reach: "reach 5 ft" } }, [attack], words).range, ["30 ft"]);
+});
+
+test("a feature shows its save, area and damage", () => {
+  const save = { type: "save", save: { ability: new Set(["con"]), dc: { value: 15 } }, labels: { range: "Self", target: "10 ft emanation", damage: dmg("2d6 poison") } };
+  assert.deepEqual(describe({ type: "feat" }, [save], words),
+    { range: ["Self"], target: ["10 ft emanation"], toHit: [], save: [{ dc: 15, ability: "Constitution" }], damage: ["2d6 poison"] });
+});
+
+test("several activities are listed once each", () => {
+  const save = (ability, damage) => ({ type: "save", save: { ability: new Set(ability), dc: { value: 13 } }, labels: { range: "30 ft", damage: dmg(damage) } });
+  const got = describe({ type: "feat" }, [save(["con", "dex"], "1d6 cold"), save(["con", "dex"], "2d6 fire")], words);
+  assert.deepEqual(got, { range: ["30 ft"], target: [], toHit: [], save: [{ dc: 13, ability: "Constitution or Dexterity" }], damage: ["1d6 cold", "2d6 fire"] });
+});
+
+test("a feature with no activities has no details, a weapon still has its range", () => {
+  const none = { range: [], target: [], toHit: [], save: [], damage: [] };
+  assert.deepEqual(describe({ type: "feat" }, [], words), none);
+  assert.deepEqual(describe({ type: "weapon", labels: { range: "60 ft" } }, [], words), { ...none, range: ["60 ft"] });
+});

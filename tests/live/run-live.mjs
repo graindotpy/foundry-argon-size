@@ -114,8 +114,8 @@ try {
   }, values);
   const settle = () => page.waitForTimeout(700);
   /** Show Argon for the test character and wait for the bar to be drawn. */
-  const showBar = async () => {
-    await page.evaluate(async () => { await ui.ARGON.bind(null); ui.ARGON.bind(game.actors.getName("AS Hero")); });
+  const showBar = async (name = "AS Hero") => {
+    await page.evaluate(async name => { await ui.ARGON.bind(null); ui.ARGON.bind(game.actors.getName(name)); }, name);
     await page.waitForFunction(() => ui.ARGON.element?.isConnected && !ui.ARGON.element.classList.contains("ech-fitting")
       && ui.ARGON.element.querySelector(".action-element"), null, { timeout: 30000 });
     await settle();
@@ -157,6 +157,23 @@ try {
     ];
     await Actor.create({ name: "AS Hero", type: "character", img: "icons/svg/mystery-man.svg", items,
       system: { attributes: { hp: { value: 30, max: 40 } }, spells: Object.fromEntries([1, 2, 3, 4, 5].map(l => [`spell${l}`, { value: 2, override: 3 }])) } });
+    await game.actors.getName("AS Hero").createEmbeddedDocuments("Item", [{ name: "Keen Senses", type: "feat", img: "icons/svg/eye.svg", system: { description: { value: "<p>Always alert.</p>" } } }]);
+    // A monster like Icecrown's Abomination: three attacks in Argon's weapon sets, a fourth that doesn't fit, and traits.
+    const attack = (name, sort, system, range = {}) => ({ name, sort, type: "weapon", img: "icons/svg/sword.svg", system: { type: { value: "natural" }, equipped: true, proficient: 1, range: { units: "ft", ...range }, ...system,
+      activities: { asattack00000000: { _id: "asattack00000000", type: "attack", activation: { type: "action" } } } } });
+    const base = (number, denomination, type) => ({ damage: { base: { number, denomination, types: [type] } } });
+    const feat = (name, sort, activity) => ({ name, sort, type: "feat", img: "icons/svg/aura.svg", system: { description: { value: `<p>${name} text.</p>` },
+      activities: activity ? { asfeat0000000000: { _id: "asfeat0000000000", ...activity } } : {} } });
+    await Actor.create({ name: "AS Abomination", type: "npc", img: "icons/svg/skull.svg", system: { abilities: { str: { value: 20 } }, attributes: { hp: { value: 100, max: 100 } }, details: { cr: 8 } }, items: [
+      feat("Multiattack", 1, { type: "utility", activation: { type: "action" } }),
+      attack("Cleaver", 2, base(2, 8, "slashing"), { reach: 10 }), attack("Crush", 3, base(2, 6, "bludgeoning")),
+      attack("Throw Flesh", 4, { ...base(1, 10, "necrotic"), type: { value: "simpleR" } }, { value: 30, long: 60 }),
+      attack("Bile Spit", 5, { ...base(3, 4, "acid"), type: { value: "simpleR" } }, { value: 20 }),
+      feat("Reeking Corpse", 6),
+      feat("Foul Burst", 7, { type: "save", activation: { type: "turnStart" }, save: { ability: ["con"], dc: { calculation: "", formula: "15" } }, range: { units: "self" },
+        target: { template: { type: "radius", size: "10", units: "ft" } }, damage: { onSave: "half", parts: [{ number: 2, denomination: 6, types: ["poison"] }] } }),
+      feat("Undying Rage", 8, { type: "utility", activation: { type: "special" } })
+    ] });
   });
 
   phase = "Argon alone";
@@ -349,8 +366,124 @@ try {
   const saved = await measure();
   check("the settings screen has a slider, and saving it resizes the bar", form.label === "Compact bar size (%)" && form.tag === "RANGE-PICKER" && near(saved.button, plain.button * 1.2), JSON.stringify({ form, button: saved.button }));
 
+  phase = "other features";
+  await setSize(150);
+  const npcItems = () => page.evaluate(() => ui.ARGON.components.main.at(-1)._buttons?.flatMap(b => b.panel?._buttons ?? []).map(b => b.item.name) ?? []);
+  const set = (key, value) => page.evaluate(({ MOD, key, value }) => game.settings.set(MOD, key, value), { MOD, key, value });
+  /** Point at an element and read the card that comes up. Then move away and see that it goes. */
+  const card = async (locator, shotName) => {
+    await locator.hover();
+    await page.waitForTimeout(500);
+    const read = () => page.evaluate(() => {
+      const tip = document.querySelector("#tooltip.active .ech-tooltip");
+      if ( !tip ) return null;
+      const r = tip.getBoundingClientRect();
+      return { title: tip.querySelector("h2")?.textContent.trim(), text: tip.querySelector(".ech-tooltip-description")?.textContent.trim() ?? "",
+        rows: Object.fromEntries([...tip.querySelectorAll(".ech-tooltip-details > div")].map(d => [...d.children].map(c => c.innerText.trim()))),
+        inWindow: r.top >= 0 && r.left >= 0 && r.right <= innerWidth };
+    });
+    const got = await read();
+    if ( shotName ) await shot(shotName);
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(500);
+    return { ...got, gone: !(await read()) };
+  };
+  check("a character's bar is unchanged by default", (await page.evaluate(() => ui.ARGON.element.querySelectorAll(".gs-other-features").length)) === 0);
+  await showBar("AS Abomination");
+  const panels = await page.evaluate(() => ui.ARGON.components.main.map(p => p.label));
+  check("the new group comes after Argon's own", panels.slice(0, 4).join() === "DND5E.Action,DND5E.BonusAction,DND5E.Reaction,DND5E.Special" && panels.at(-1) === "GSAS.Other.Panel", panels.join());
+  const listed = await npcItems();
+  check("it lists the fourth attack and the features Argon leaves out, and nothing else", listed.join() === "Bile Spit,Reeking Corpse,Foul Burst", listed.join());
+  const withOther = await measure();
+  check("the bar with the new button covers nothing", withOther.inWindow && withOther.clear, JSON.stringify(withOther));
+  await shot("12-monster");
+
+  phase = "hover";
+  const squares = {};
+  for ( const [n, name] of [[1, "Cleaver"], [2, "Crush"], [3, "Throw Flesh"]] ) {
+    squares[name] = await card(page.locator(`.weapon-sets .set[data-set="${n}"][data-slot="primary"]`), n === 1 ? "13-hover-attack" : null);
+  }
+  const cardOk = (c, title, range, ...rest) => c.title === title && c.inWindow && c.gone && c.rows?.Range?.includes(range) && rest.every(r => Object.values(c.rows).join("|").includes(r));
+  check("pointing at each attack beside the portrait shows its name, range and damage", cardOk(squares.Cleaver, "Cleaver", "10 ft", "2d8 + 5", "Slashing", "+") && cardOk(squares.Crush, "Crush", "5 ft", "2d6 + 5", "Bludgeoning")
+    && cardOk(squares["Throw Flesh"], "Throw Flesh", "30/60 ft", "1d10", "Necrotic"), JSON.stringify(squares));
+  const empty = await card(page.locator('.weapon-sets .set[data-set="2"][data-slot="secondary"]'));
+  check("the empty half of a set shows the same attack", empty.title === "Crush", JSON.stringify(empty));
+  const main = await card(page.locator(".ech-bar .action-hud .item-button").first());
+  check("the big attack button shows its range too", cardOk(main, "Cleaver", "10 ft", "2d8 + 5"), JSON.stringify(main));
+  await page.click('.weapon-sets .set[data-set="2"][data-slot="primary"]');
+  await settle();
+  const second = await card(page.locator(".ech-bar .action-hud .item-button").first());
+  check("after picking another set the big button and its card follow", cardOk(second, "Crush", "5 ft", "2d6 + 5"), JSON.stringify(second));
+  await page.click('.weapon-sets .set[data-set="1"][data-slot="primary"]');
+  await settle();
+  const openOther = async () => { await page.locator(".gs-other-features .ech-tray-button").click(); await page.mouse.move(5, 5); await page.waitForTimeout(500); };
+  await openOther();
+  const others = {};
+  for ( const [i, name] of listed.entries() ) others[name] = await card(page.locator(".features-container.show .feature-element").nth(i), `14-other-${i}`);
+  check("pointing at a passive feature shows its text", others["Reeking Corpse"]?.text === "Reeking Corpse text." && others["Reeking Corpse"].gone, JSON.stringify(others["Reeking Corpse"]));
+  check("a start-of-turn feature shows its range, area, save and damage", cardOk(others["Foul Burst"] ?? {}, "Foul Burst", "Self", "DC 15 Constitution", "2d6", "10"), JSON.stringify(others["Foul Burst"]));
+  check("the fourth attack shows its range and damage", cardOk(others["Bile Spit"] ?? {}, "Bile Spit", "20 ft", "3d4", "Acid"), JSON.stringify(others["Bile Spit"]));
+
+  phase = "using";
+  const messages = await page.evaluate(() => game.messages.size);
+  await page.locator(".features-container.show .feature-element").nth(1).click();
+  await page.waitForTimeout(1500);
+  const posted = await page.evaluate(() => ({ n: game.messages.size, last: game.messages.contents.at(-1)?.content ?? "", title: game.messages.contents.at(-1)?.title ?? "" }));
+  check("clicking a passive feature posts its card to chat", posted.n === messages + 1 && /Reeking Corpse/.test(posted.last + posted.title), JSON.stringify(posted).slice(0, 200));
+  await page.evaluate(n => ChatMessage.deleteDocuments(game.messages.contents.slice(n).map(m => m.id)), messages);
+  await openOther();
+  await page.locator(".features-container.show .feature-element").nth(1).click({ button: "right" });
+  await page.waitForTimeout(1500);
+  const sheets = await page.evaluate(async () => { const open = [...foundry.applications.instances.values()].filter(a => a.document?.name === "Reeking Corpse"); for ( const a of open ) await a.close(); return open.length; });
+  check("right-clicking it opens its sheet", sheets === 1, String(sheets));
+  await page.evaluate(() => ui.ARGON.closePanels());
+  await trays("monster");
+  await page.evaluate(async () => {
+    const actor = game.actors.getName("AS Abomination");
+    await actor.setFlag("enhancedcombathud", "customSlots", [{ type: "Item", ref: `.Item.${actor.items.getName("Reeking Corpse").id}`, panel: "GrainserverOtherPanel" }]);
+  });
+  await settle();
+  const pin = await card(page.locator(".gs-other-features > .ech-pin .item-button"));
+  check("a feature pinned from the tray gets its own button in the group", pin.title === "Reeking Corpse", JSON.stringify(pin));
+  await page.evaluate(() => game.actors.getName("AS Abomination").unsetFlag("enhancedcombathud", "customSlots"));
+
+  phase = "Argon's settings";
+  await page.evaluate(() => game.settings.set("enhancedcombathud-dnd5e", "showWeaponsItems", true));
+  await page.waitForTimeout(1500);
+  check("an attack Argon lists under Use Item isn't listed twice", (await npcItems()).join() === "Reeking Corpse,Foul Burst", (await npcItems()).join());
+  const trayAt = await page.evaluate(() => {
+    const button = ui.ARGON.components.main[0]._buttons.find(b => b.type === "consumable");
+    button?.element.setAttribute("data-as-use-item", ""); button?.panel.element.setAttribute("data-as-use-items", "");
+    return button?.panel._buttons.map(b => b.label);
+  });
+  if ( trayAt?.length ) {
+    await page.click("[data-as-use-item]"); await page.mouse.move(5, 5); await page.waitForTimeout(500);
+    const single = await card(page.locator("[data-as-use-items] .feature-element").first(), "15-single-attack");
+    check("a single use of an item has a full card as well", single.title?.includes("Cleaver") && single.rows?.Range?.includes("10 ft") && Object.values(single.rows).join().includes("2d8 + 5"), JSON.stringify({ trayAt, single }));
+    await page.evaluate(() => ui.ARGON.closePanels());
+  } else check("Argon lists the attacks under Use Item", false);
+  await page.evaluate(() => game.settings.set("enhancedcombathud-dnd5e", "showWeaponsItems", false));
+  await page.waitForTimeout(1500);
+  await argon({ showTooltips: false });
+  await page.waitForTimeout(1500);
+  const off = await card(page.locator('.weapon-sets .set[data-set="1"][data-slot="primary"]'));
+  check("with Argon's tooltips switched off there are no cards", !off.title, JSON.stringify(off));
+  await argon({ showTooltips: true });
+  await page.waitForTimeout(1500);
+
+  phase = "other features setting";
+  await set("otherFeatures", "none"); await page.waitForTimeout(1500);
+  check("switched off, the group goes", (await npcItems()).length === 0 && (await page.locator(".gs-other-features").count()) === 0);
+  await set("otherFeatures", "all"); await page.waitForTimeout(1500);
+  await showBar();
+  check("set to everyone, a character's passive features show", (await npcItems()).join() === "Keen Senses", (await npcItems()).join());
+  await set("otherFeatures", "npc"); await page.waitForTimeout(1500);
+  check("set back, a character's bar is as it was", (await npcItems()).length === 0);
+
   phase = "classic";
   await argon({ hudStyle: "classic" });
+  await showBar("AS Abomination");
+  check("the Classic bar gets no new group", (await page.locator(".gs-other-features").count()) === 0);
   await showBar();
   const classic = () => page.evaluate(() => [...ui.ARGON.element.querySelectorAll(".portrait-hud, .action-element, .ability-menu")].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }));
   await setSize(100);

@@ -3,8 +3,13 @@
  * Argon - Combat HUD draws its compact bar at one size and only ever scales it down. This makes the bar's contents
  * bigger in the stylesheet, so Argon measures a bigger bar and still does its own fitting: it centres the bar and
  * shrinks it when it would reach the sidebar or the scene controls.
+ * In dnd5e it also adds the features Argon leaves off that bar (other-features.mjs) and fuller hover cards
+ * (hover-details.mjs).
  */
 import { SIZE, sizeFactor } from "./size.mjs";
+import { SHOW } from "./placement.mjs";
+import { addOtherFeatures } from "./other-features.mjs";
+import { addHoverDetails } from "./hover-details.mjs";
 
 const MOD = "grainserver-argon-size";
 
@@ -21,4 +26,19 @@ Hooks.once("init", () => {
     onChange: applySize
   });
   applySize(game.settings.get(MOD, "size"));
+
+  if ( game.system.id !== "dnd5e" ) return;
+  game.settings.register(MOD, "otherFeatures", {
+    name: "GSAS.Settings.Other.Name", hint: "GSAS.Settings.Other.Hint", scope: "client", config: true,
+    type: new foundry.data.fields.StringField({ required: true, initial: "npc",
+      choices: Object.fromEntries(SHOW.map(key => [key, `GSAS.Settings.Other.Choices.${key}`])) }),
+    onChange: () => { if ( ui.ARGON?.rendered ) ui.ARGON.refresh(); }
+  });
+  addHoverDetails();
+});
+
+// Argon finds its own panels by their place in the list, so this one has to join after the system's module added them.
+Hooks.on("argonInit", CoreHUD => {
+  if ( game.system.id !== "dnd5e" ) return;
+  queueMicrotask(() => addOtherFeatures(CoreHUD, () => game.settings.get(MOD, "otherFeatures")));
 });

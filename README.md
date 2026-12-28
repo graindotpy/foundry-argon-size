@@ -1,7 +1,7 @@
 # [Grainserver] Argon Bar Size
 
 A Foundry VTT v14 module that makes the compact bar of [Argon - Combat HUD](https://github.com/theripper93/enhancedcombathud)
-bigger. The GM-facing guide is [GUIDE.md](GUIDE.md).
+bigger and, in dnd5e, fills in what that bar leaves out. The GM-facing guide is [GUIDE.md](GUIDE.md).
 
 ## Install
 
@@ -23,13 +23,27 @@ sidebar, because `barScale` is applied after the fit.
 So the module makes the bar's natural size bigger instead (`styles/argon-size.css`): the contents of the bar and of the
 trays get a CSS `zoom`, and the few lengths on the elements Argon measures (`.ech-bar`, `.features-container`,
 `.ech-trays`) are multiplied to match. Argon's own fitting, docking, dragging and minimising then work on the bigger
-bar. Nothing in Argon is patched and none of its settings are touched.
+bar. None of Argon's settings are touched.
 
 The size is the client setting `size` (percent, 100-300, default 150), passed to the stylesheet as `--gs-argon-size` on
 the root element. Argon's `ResizeObserver` on the bar refits it when that changes.
 
 The stylesheet repeats a few of Argon's own lengths. If an Argon update changes its compact layout, compare them with
 its `styles/module.css`.
+
+### Other features (dnd5e, compact style)
+
+`scripts/other-features.mjs` adds one more `ActionPanel` through `CoreHUD.defineMainPanels`, in a microtask after the
+`argonInit` hook: Argon's dnd5e module finds Action, Bonus, Reaction and Special by index in `ui.ARGON.components.main`, so
+this panel has to come last. It lists the actor's items that none of the other panels' buttons (or an NPC's weapon sets)
+stand for, so it follows Argon's own settings (`scripts/placement.mjs`). The buttons are instances of Argon's own dnd5e item
+button class, taken from a button that's already there because Argon doesn't export it. Pins and button order are saved
+under the panel's class name, `GrainserverOtherPanel`.
+
+### Hover cards (dnd5e, compact style)
+
+`scripts/hover-details.mjs` wraps `getTooltipData` on each item button as it renders, and replaces the card's detail rows
+with ones built from dnd5e's labels (`scripts/details.mjs`). The weapon-set squares get Argon's own tooltip on hover.
 
 ## Development
 

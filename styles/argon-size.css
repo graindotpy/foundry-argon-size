@@ -49,3 +49,8 @@ body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy {
     }
   }
 }
+
+/* Other features aren't an action, so their group doesn't take the action colour. */
+body.ech-style-fantasy .extended-combat-hud.ech-style-fantasy .actions-container.gs-other-features {
+  --group-tint: var(--fx-trim);
+}

@@ -4,7 +4,24 @@
       "Size": {
         "Name": "Compact bar size (%)",
         "Hint": "How big Argon's compact bar is on this screen. 100 is Argon's own size. If there isn't room for the size you pick, the bar grows as far as it can without covering the sidebar or the scene controls."
+      },
+      "Other": {
+        "Name": "Other features button",
+        "Hint": "Adds a button to Argon's compact bar for features Argon leaves off it because they aren't an action, bonus action, reaction or the like, and for a monster's attacks beyond its first three.",
+        "Choices": {
+          "none": "Off",
+          "npc": "Monsters and other NPCs",
+          "all": "Everyone, characters too"
+        }
       }
+    },
+    "Other": {
+      "Panel": "Other",
+      "Button": "Other features"
+    },
+    "Hover": {
+      "Save": "Save",
+      "DC": "DC {dc} {ability}"
     }
   }
 }
